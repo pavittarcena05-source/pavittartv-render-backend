@@ -1,7 +1,5 @@
-const express = require("express");
-const cors = require("cors");
 
-const app = express();
+express();
 const PORT = process.env.PORT || 3000;
 
 app.use(cors({ origin: true }));
@@ -39,26 +37,7 @@ app.post("/create-subscription", async (req, res) => {
         total_count: 120,
         quantity: 1,
         customer_notify: 1,
-        start_at: startAtUnix,
-        addons: [
-          {
-            item: {
-              name: "15-Day 4K Trial Access",
-              amount: 200,
-              currency: "INR",
-            },
-          },
-        ],
-        notes: {
-          app: "Pavittar TV",
-          phone: String(phone),
-        },
-      }),
-    });
-
-    const rzpData = await rzpRes.json();
-    if (!rzpRes.ok || !rzpData.id) {
-      return res.status(400).json({
+        start_at: (400).json({
         error:
           (rzpData.error && rzpData.error.description) ||
           "Subscription creation failed",
@@ -66,14 +45,3 @@ app.post("/create-subscription", async (req, res) => {
     }
 
     return res.status(200).json({
-      subscription_id: rzpData.id,
-      status: rzpData.status,
-    });
-  } catch (err) {
-    return res.status(500).json({ error: err.message || "Server error" });
-  }
-});
-
-app.listen(PORT, () => {
-  console.log(`Server listening on port ${PORT}`);
-});
