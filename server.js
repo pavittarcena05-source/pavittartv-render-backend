@@ -95,4 +95,37 @@ app.post("/create-subscription", subscriptionLimiter, async (req, res) => {
           },
         ],
         notes: {
-          app: "Pav
+          app: "Pavittar TV",
+          phone: cleanPhone,
+        },
+      }),
+    });
+
+    const rzpData = await rzpRes.json();
+    if (!rzpRes.ok || !rzpData.id) {
+      return res.status(400).json({
+        error:
+          (rzpData.error && rzpData.error.description) ||
+          "Subscription creation failed",
+      });
+    }
+
+    return res.status(200).json({
+      subscription_id: rzpData.id,
+      status: rzpData.status,
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || "Server error" });
+  }
+});
+
+app.use((err, req, res, next) => {
+  if (err && err.message === "Origin not allowed by CORS") {
+    return res.status(403).json({ error: "Origin not allowed" });
+  }
+  return res.status(500).json({ error: "Server error" });
+});
+
+app.listen(PORT, () => {
+  console.log(`Server listening on port ${PORT}`);
+});
