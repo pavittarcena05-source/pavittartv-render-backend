@@ -19,6 +19,7 @@ app.use(
       if (!origin || allowedOrigins.includes(origin)) {
         return callback(null, true);
       }
+      console.error("Blocked by CORS origin:", origin, "| Allowed:", allowedOrigins);
       return callback(new Error("Origin not allowed by CORS"), false);
     },
     methods: ["GET", "POST"],
@@ -28,7 +29,7 @@ app.use(
 
 app.use(express.json({ limit: "25kb" }));
 
-const generalLimiter = rateLimit({
+const globalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 120,
   standardHeaders: true,
@@ -41,10 +42,10 @@ const subscriptionLimiter = rateLimit({
   max: 20,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: "Too many subscription attempts. Please wait a few minutes." },
+  message: { error: "Too many subscription attempts. Please try again later." },
 });
 
-app.use(generalLimiter);
+app.use(globalLimiter);
 
 app.get("/", (req, res) => {
   res.status(200).send("Pavittar TV Backend Running");
@@ -57,6 +58,11 @@ app.post("/create-subscription", subscriptionLimiter, async (req, res) => {
     const planId = process.env.RZP_MONTHLY_PLAN_ID;
 
     if (!keyId || !keySecret || !planId) {
+      console.error("Missing env vars:", {
+        hasKeyId: Boolean(keyId),
+        hasKeySecret: Boolean(keySecret),
+        hasPlanId: Boolean(planId),
+      });
       return res.status(500).json({ error: "Razorpay environment variables missing" });
     }
 
@@ -72,6 +78,8 @@ app.post("/create-subscription", subscriptionLimiter, async (req, res) => {
 
     const authHeader =
       "Basic " + Buffer.from(`${keyId}:${keySecret}`).toString("base64");
+
+    console.log("Creating Razorpay subscription for plan:", planId, "start_at:", startAtUnix);
 
     const rzpRes = await fetch("https://api.razorpay.com/v1/subscriptions", {
       method: "POST",
@@ -102,11 +110,14 @@ app.post("/create-subscription", subscriptionLimiter, async (req, res) => {
     });
 
     const rzpData = await rzpRes.json();
+    console.log("Razorpay HTTP status:", rzpRes.status, "Response:", JSON.stringify(rzpData));
+
     if (!rzpRes.ok || !rzpData.id) {
       return res.status(400).json({
         error:
           (rzpData.error && rzpData.error.description) ||
           "Subscription creation failed",
+        details: rzpData.error || rzpData,
       });
     }
 
@@ -115,6 +126,7 @@ app.post("/create-subscription", subscriptionLimiter, async (req, res) => {
       status: rzpData.status,
     });
   } catch (err) {
+    console.error("Create subscription exception:", err);
     return res.status(500).json({ error: err.message || "Server error" });
   }
 });
@@ -123,6 +135,7 @@ app.use((err, req, res, next) => {
   if (err && err.message === "Origin not allowed by CORS") {
     return res.status(403).json({ error: "Origin not allowed" });
   }
+  console.error("Unhandled app error:", err);
   return res.status(500).json({ error: "Server error" });
 });
 
